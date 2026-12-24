@@ -204,6 +204,14 @@
     .latest p { color: #4c5a53; }
     .latest .names-out { display: block; color: var(--red-pen); font-size: 1.625rem; line-height: 1.2; }
 
+    .score { margin-top: .375rem; color: var(--chalk); font-size: 1.25rem; }
+    .winner { margin-top: 1.25rem; padding-top: 1.125rem; border-top: 1px solid #c9d5ce; }
+    .winner h3 { font-size: 1.125rem; font-weight: 800; margin-bottom: .625rem; }
+    .winner .seg { background: #dde7e1; }
+    .winner .seg button { padding: 0 .25rem; }
+    .winner .seg button[aria-pressed="true"] { background: var(--cloth); color: #fff; }
+    .winner .seg button:focus-visible { outline-color: var(--pen); }
+
     @media (min-height: 50rem) and (min-width: 40rem) {
       #app { min-height: 46rem; margin: auto; }
     }
@@ -678,9 +686,18 @@
     window.finishRound = function() {
       state.history.unshift({
         topic: state.currentTopic,
-        impostors: [...state.currentImpostors]
+        impostors: [...state.currentImpostors],
+        winner: null
       });
       triggerViewTransition('HISTORY');
+    };
+
+    // A legutóbbi kör győztese: 'impostor' vagy 'others'. Ugyanarra koppintva törlődik.
+    window.setWinner = function(side) {
+      const round = state.history[0];
+      if (!round) return;
+      round.winner = round.winner === side ? null : side;
+      render();
     };
 
     window.setView = function(newView) {
@@ -804,15 +821,34 @@
       }
 
       else if (state.view === 'HISTORY') {
+        const wins = side => state.history.filter(round => round.winner === side).length;
+        const impostorName = round => round.impostors.length > 1 ? 'Az imposztorok' : 'Az imposztor';
+
+        const winnerHTML = (round, idx) => {
+          if (idx > 0) {
+            return round.winner ? `<p>Nyert: <span class="names-out">${round.winner === 'impostor' ? impostorName(round).toLowerCase() : 'a többiek'}</span></p>` : '';
+          }
+          return `
+            <div class="winner">
+              <h3 id="winnerLabel">Ki nyert?</h3>
+              <div class="seg" role="group" aria-labelledby="winnerLabel">
+                <button type="button" onclick="window.setWinner('impostor')" aria-pressed="${round.winner === 'impostor'}">${impostorName(round)}</button>
+                <button type="button" onclick="window.setWinner('others')" aria-pressed="${round.winner === 'others'}">A többiek</button>
+              </div>
+            </div>`;
+        };
+
         const roundsHTML = state.history.map((round, idx) => `
           <li class="${idx === 0 ? 'latest' : ''}">
             <p>${state.history.length - idx}. kör</p>
             <h2>${round.topic}</h2>
             <p>${round.impostors.length > 1 ? 'Imposztorok' : 'Imposztor'}: <span class="names-out">${round.impostors.map(esc).join(', ')}</span></p>
+            ${winnerHTML(round, idx)}
           </li>`).join('');
 
         app.innerHTML = `
           <h1>Lejátszott körök</h1>
+          <p class="score">Állás: imposztor ${wins('impostor')}, többiek ${wins('others')}</p>
           <ol class="rounds">${roundsHTML}</ol>
           <div class="actions actions-pair">
             <button type="button" class="btn btn-main" onclick="window.startRound()">Új kör indítása</button>
