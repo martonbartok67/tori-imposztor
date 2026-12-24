@@ -2,37 +2,218 @@
 <html lang="hu">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Töri Imposztor — Mega Edition</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e6149">
+  <title>Töri imposztor</title>
+  <meta name="description" content="Történelmi imposztorjáték egy telefonra, 3–10 játékosnak.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231e6149' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23fafcf9' d='M7 5h18v22H7z'/%3E%3Cpath stroke='%23c2182b' stroke-width='3' d='M11 20h10'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/playwrite-hu-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    body { 
-      background: linear-gradient(135deg, #0f172a 0%, #020617 50%, #1e1b4b 100%);
-      color: white; 
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    }
-    .no-select { user-select: none; -webkit-user-select: none; }
-    
-    .view-transition {
-      animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); scale: 0.98; }
-      to { opacity: 1; transform: translateY(0); scale: 1; }
+    /* Vizsgaasztal: zöld posztó, fehér tételcédulák, kék toll, piros javítótoll, sárga ceruza. */
+    @font-face { font-family: "Playwrite HU"; src: url(fonts/playwrite-hu-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(fonts/alegreya-sans-latin-500-normal.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 800; src: url(fonts/alegreya-sans-latin-800-normal.woff2) format("woff2"); font-display: swap; }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(fonts/alegreya-sans-latin-ext-500-normal.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F; }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 800; src: url(fonts/alegreya-sans-latin-ext-800-normal.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F; }
+
+    :root {
+      --cloth: #1e6149;
+      --cloth-deep: #154937;
+      --paper: #fafcf9;
+      --print: #1a2520;
+      --pen: #21409a;
+      --red-pen: #c2182b;
+      --pencil: #f6c445;
+      --chalk: #d5e6dd;
+      --hand: "Playwrite HU", cursive;
     }
 
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); border-radius: 10px; }
-    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      background: var(--cloth);
+      color: #fff;
+      font: 500 1.125rem/1.45 "Alegreya Sans", "Segoe UI", sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 28rem;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    h1, h2 { font-weight: 800; line-height: 1.15; text-wrap: balance; }
+    h1 { font-size: 2rem; }
+    h2 { font-size: 1.125rem; }
+
+    /* Gombok */
+    button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+    button:disabled { cursor: not-allowed; }
+    :focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+
+    .btn {
+      width: 100%;
+      min-height: 3.5rem;
+      padding: .75rem 1rem;
+      border: 0;
+      border-radius: 6px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .btn:active:not(:disabled) { transform: translateY(2px); }
+    .btn-main { background: var(--pencil); color: var(--print); }
+    .btn-main:focus-visible { outline-color: #fff; }
+    .btn-main:disabled { background: var(--cloth-deep); color: #9dbdaf; }
+    .btn-quiet { background: transparent; box-shadow: inset 0 0 0 2px #7fab98; }
+
+    .actions {
+      position: sticky;
+      bottom: 0;
+      margin-top: auto;
+      padding: 1rem 0 max(1.25rem, env(safe-area-inset-bottom));
+      display: grid;
+      gap: .625rem;
+      background: var(--cloth);
+    }
+    .actions-pair { grid-template-columns: 3fr 2fr; }
+
+    /* Kezdőlap */
+    .title { font: 400 clamp(1.75rem, 9.2vw, 2.5rem)/1.7 var(--hand); }
+    .lede { color: var(--chalk); margin-bottom: 1.5rem; }
+
+    .add { display: flex; margin-bottom: 1.75rem; }
+    .add input {
+      flex: 1;
+      min-width: 0;
+      height: 3.5rem;
+      padding: 0 1rem;
+      border: 0;
+      border-radius: 6px 0 0 6px;
+      background: var(--paper);
+      color: var(--pen);
+      font: 400 1.125rem/1 var(--hand);
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .add input::placeholder { color: #5c6b64; font: 500 1.125rem/1 "Alegreya Sans", sans-serif; opacity: 1; }
+    .add input:focus { outline: 3px solid var(--pencil); outline-offset: 0; position: relative; }
+    .add button {
+      padding: 0 1.25rem;
+      border: 0;
+      border-left: 1px solid #c3cfc8;
+      border-radius: 0 6px 6px 0;
+      background: var(--paper);
+      color: var(--print);
+      font-weight: 800;
+    }
+
+    .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .75rem; }
+    .row span, .hint { color: var(--chalk); }
+    .hint { font-size: 1rem; margin-top: .625rem; }
+
+    .names { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; }
+    .names li {
+      display: flex;
+      align-items: center;
+      background: var(--paper);
+      color: var(--pen);
+      box-shadow: 2px 3px 0 var(--cloth-deep);
+      font: 400 .875rem/1.6 var(--hand);
+    }
+    .names li:nth-child(4n+1) { transform: rotate(-.8deg); }
+    .names li:nth-child(4n+2) { transform: rotate(.6deg); }
+    .names li:nth-child(4n+3) { transform: rotate(.5deg); }
+    .names li:nth-child(4n)   { transform: rotate(-.5deg); }
+    .names span { flex: 1; min-width: 0; padding: .375rem 0 .375rem .75rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .names button {
+      flex: none;
+      width: 2.75rem;
+      height: 2.75rem;
+      border: 0;
+      background: none;
+      color: var(--red-pen);
+      font: 800 1.5rem/1 "Alegreya Sans", sans-serif;
+    }
+    .names button:focus-visible { outline-color: var(--pen); outline-offset: -4px; }
+
+    .count { margin: 1.75rem 0 1.25rem; }
+    .count h2 { margin-bottom: .75rem; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 8px; background: var(--cloth-deep); }
+    .seg button { min-height: 2.75rem; border: 0; border-radius: 5px; background: none; font-weight: 800; }
+    .seg button[aria-pressed="true"] { background: var(--paper); color: var(--print); }
+    .seg button:disabled { color: #9dbdaf; }
+
+    /* Tételcédula: összehajtva a név látszik, kinyitva a tétel. */
+    .turn { padding: min(9vh, 5rem) 0 2rem; }
+    .turn-slip h1 { font-size: 1.5rem; margin-bottom: 1.25rem; }
+    .slip { perspective: 900px; color: var(--print); }
+    .slip-name {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 8.5rem;
+      padding: 1rem;
+      background: var(--paper);
+      color: var(--pen);
+      font: 400 clamp(1.5rem, 8vw, 2.25rem)/1.7 var(--hand);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .slip-folded .slip-name { box-shadow: 0 5px 0 #c9d5ce, 3px 9px 0 var(--cloth-deep); }
+    .slip-inside {
+      min-height: 15rem;
+      padding: 1.75rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: var(--paper);
+      border-top: 1px solid #c9d5ce;
+      box-shadow: 3px 4px 0 var(--cloth-deep);
+      transform-origin: top;
+      animation: unfold .45s cubic-bezier(.2, .8, .3, 1);
+    }
+    .slip-inside h2 { font-size: 2.125rem; line-height: 1.1; margin-bottom: .875rem; hyphens: auto; overflow-wrap: break-word; }
+    .slip-inside h2.long { font-size: 1.75rem; }
+    @keyframes unfold { from { transform: rotateX(-88deg); } to { transform: none; } }
+
+    /* Vita */
+    .steps { margin: 1.5rem 0 2rem; padding: 0; list-style: none; counter-reset: s; font-size: 1.375rem; line-height: 1.35; }
+    .steps li { counter-increment: s; display: grid; grid-template-columns: 2.25rem 1fr; padding: 1rem 0; border-top: 1px solid #4b8570; }
+    .steps li::before { content: counter(s) "."; font-weight: 800; color: var(--pencil); }
+
+    /* Lejátszott körök */
+    .rounds { list-style: none; padding: 0; margin: 1.25rem 0 1.5rem; }
+    .rounds li { padding: 1rem 0; border-top: 1px solid #4b8570; }
+    .rounds h2 { font-size: 1.25rem; overflow-wrap: break-word; }
+    .rounds p { color: var(--chalk); }
+    .rounds .names-out { color: #fff; font-weight: 800; }
+    .rounds li.latest { padding: 1.5rem; margin-bottom: 1.25rem; border: 0; background: var(--paper); color: var(--print); box-shadow: 3px 4px 0 var(--cloth-deep); }
+    .rounds li.latest + li { border-top: 0; }
+    .latest h2 { font-size: 2rem; hyphens: auto; margin: .125rem 0 1.25rem; }
+    .latest p { color: #4c5a53; }
+    .latest .names-out { display: block; color: var(--red-pen); font: 400 1.375rem/1.8 var(--hand); }
+
+    @media (min-height: 50rem) and (min-width: 40rem) {
+      #app { min-height: 46rem; margin: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .slip-inside { animation: none; }
+    }
   </style>
 </head>
-<body class="no-select min-h-screen flex flex-col justify-between antialiased">
+<body>
 
-  <div id="app" class="w-full max-w-md mx-auto p-5 flex-1 flex flex-col justify-center view-transition">
-    <!-- A dinamikus tartalom helye -->
-  </div>
+  <main id="app"></main>
 
   <script>
     // PONTOSAN 500 DB SOROZAT-, DÁTUMMENTES, SPECIFIKUS TÖRTÉNELMI ALAPFOGALOM
@@ -506,225 +687,135 @@
     };
 
     function triggerViewTransition(newView) {
-      const app = document.getElementById('app');
-      app.classList.remove('view-transition');
-      void app.offsetWidth; 
       state.view = newView;
-      app.classList.add('view-transition');
       render();
+      window.scrollTo(0, 0);
+    }
+
+    function esc(text) {
+      return text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     }
 
     // RENDERING LOGIKA
     function render() {
       const app = document.getElementById('app');
-      
+
       if (state.view === 'LOBBY') {
-        let playerListHTML = '';
-        if (state.players.length === 0) {
-          playerListHTML = '<span class="text-slate-500 text-sm italic py-2 block text-center">Nincs még hozzáadva senki. Írj be neveket!</span>';
-        } else {
-          playerListHTML = state.players.map((p, idx) => `
-            <div class="bg-slate-700/50 backdrop-blur-sm border border-slate-600/30 px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-sm font-semibold shadow-sm">
-              <span class="text-slate-200">${p}</span>
-              <button onclick="window.removePlayer(${idx})" class="text-rose-400 font-bold hover:text-rose-300 px-1 text-base transition-colors">&times;</button>
-            </div>
-          `).join('');
-        }
+        const few = state.players.length < 3;
+        const noPair = state.players.length < 5;
 
-        let impostorWarning = '';
-        if (state.players.length < 5) {
-          impostorWarning = '<p class="text-[11px] text-slate-500 mt-2 text-center tracking-wide">💡 2 imposztorhoz legalább 5 játékos szükséges.</p>';
-        }
-
-        let historyButton = '';
-        if (state.history.length > 0) {
-          historyButton = '<button onclick="window.setView(\'HISTORY\')" class="w-full mt-5 text-slate-400 hover:text-yellow-500 text-xs tracking-wider uppercase font-bold text-center block transition-colors">← Előző körök megtekintése</button>';
-        }
+        const playerListHTML = state.players.length === 0
+          ? '<p class="hint">Írjátok be a neveteket. Legalább 3 játékos kell.</p>'
+          : `<ul class="names">${state.players.map((p, idx) => `
+              <li>
+                <span>${esc(p)}</span>
+                <button type="button" onclick="window.removePlayer(${idx})" aria-label="${esc(p)} törlése">&times;</button>
+              </li>`).join('')}
+            </ul>`;
 
         app.innerHTML = `
-          <div class="flex flex-col items-center">
-            <div class="text-center mb-8">
-              <h1 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-500 to-orange-500 tracking-tight drop-shadow-sm">TÖRI IMPOSZTOR</h1>
-              <p class="text-slate-400 text-xs font-bold uppercase tracking-widest mt-1.5">Mega 500+-os Kiadás</p>
+          <h1 class="title">Töri imposztor</h1>
+          <p class="lede">${historyTopics.length} tétel közül mindenki ugyanazt húzza, csak az imposztor nem kap semmit.</p>
+
+          <form class="add" onsubmit="window.addPlayer(event); return false;">
+            <input type="text" id="playerNameInput" placeholder="Játékos neve" aria-label="Játékos neve" maxlength="12" autocomplete="off">
+            <button type="submit">Hozzáad</button>
+          </form>
+
+          <section>
+            <div class="row">
+              <h2>Játékosok</h2>
+              <span>${state.players.length} / 10</span>
             </div>
+            ${playerListHTML}
+          </section>
 
-            <div class="w-full bg-slate-900/60 backdrop-blur-md p-6 rounded-3xl shadow-2xl border border-slate-800 shadow-yellow-500/[0.02]">
-              <form onsubmit="window.addPlayer(event); return false;" class="flex gap-2 mb-6">
-                <input 
-                  type="text" 
-                  id="playerNameInput"
-                  placeholder="Játékos neve..." 
-                  maxLength="12"
-                  class="flex-1 bg-slate-800/80 border border-slate-700 text-white px-4 py-3.5 rounded-2xl focus:outline-none focus:ring-2 focus:ring-yellow-500/50 focus:border-yellow-500 text-sm font-semibold placeholder-slate-500 transition-all"
-                />
-                <button type="submit" class="bg-gradient-to-r from-amber-500 to-yellow-500 hover:brightness-110 text-slate-950 px-6 rounded-2xl font-black text-xl shadow-md transition-all active:scale-95">
-                  +
-                </button>
-              </form>
-
-              <div class="mb-6">
-                <div class="flex justify-between items-center mb-2.5">
-                  <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Résztvevők</h3>
-                  <span class="text-xs font-bold text-slate-500 bg-slate-800/60 px-2 py-0.5 rounded-md">${state.players.length} / 10</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto p-0.5">
-                  ${playerListHTML}
-                </div>
-              </div>
-
-              <div class="mb-8">
-                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">Imposztorok Száma</h3>
-                <div class="flex gap-2">
-                  <button 
-                    onclick="window.setImpostorCount(1)"
-                    class="flex-1 py-3 rounded-2xl font-extrabold text-sm tracking-wide transition-all border ${state.impostorCount === 1 ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border-transparent shadow-lg shadow-yellow-500/10' : 'bg-slate-800/40 text-slate-400 border-slate-700/50 hover:bg-slate-800'}"
-                  >
-                    1 Imposztor
-                  </button>
-                  <button 
-                    onclick="window.setImpostorCount(2)"
-                    ${state.players.length < 5 ? 'disabled' : ''}
-                    class="flex-1 py-3 rounded-2xl font-extrabold text-sm tracking-wide transition-all border ${state.impostorCount === 2 ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border-transparent shadow-lg shadow-yellow-500/10' : 'bg-slate-800/40 text-slate-400 border-slate-700/50 hover:bg-slate-800'} disabled:opacity-20 disabled:cursor-not-allowed"
-                  >
-                    2 Imposztor
-                  </button>
-                </div>
-                ${impostorWarning}
-              </div>
-
-              <button 
-                onclick="window.startRound()"
-                ${state.players.length < 3 ? 'disabled' : ''}
-                class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white text-lg font-black py-4 rounded-2xl shadow-xl shadow-emerald-950/20 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100"
-              >
-                Kör Indítása ⚔️
-              </button>
-              
-              ${historyButton}
+          <section class="count">
+            <h2 id="countLabel">Imposztorok száma</h2>
+            <div class="seg" role="group" aria-labelledby="countLabel">
+              <button type="button" onclick="window.setImpostorCount(1)" aria-pressed="${state.impostorCount === 1}">1 imposztor</button>
+              <button type="button" onclick="window.setImpostorCount(2)" aria-pressed="${state.impostorCount === 2}" ${noPair ? 'disabled' : ''}>2 imposztor</button>
             </div>
+            ${noPair ? '<p class="hint">2 imposztorhoz legalább 5 játékos kell.</p>' : ''}
+          </section>
+
+          <div class="actions ${state.history.length > 0 ? 'actions-pair' : ''}">
+            <button type="button" class="btn btn-main" onclick="window.startRound()" ${few ? 'disabled' : ''}>Kör indítása</button>
+            ${state.history.length > 0 ? '<button type="button" class="btn btn-quiet" onclick="window.setView(\'HISTORY\')">Előző körök</button>' : ''}
           </div>
         `;
       }
 
       else if (state.view === 'PASS') {
         app.innerHTML = `
-          <div class="text-center py-10 bg-slate-900/40 border border-slate-800/60 p-8 rounded-3xl backdrop-blur-md shadow-2xl">
-            <span class="inline-block px-3 py-1 bg-slate-800 rounded-full text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Pass-and-Play</span>
-            <h2 class="text-lg text-slate-400 font-medium mb-1">Add át a készüléket:</h2>
-            <h1 class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-400 mb-14 tracking-tight break-words px-2">${state.players[state.currentPlayerIndex]}</h1>
-            
-            <button 
-              onclick="window.goToReveal()"
-              class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:brightness-110 text-white text-lg font-extrabold py-4.5 px-8 rounded-2xl shadow-xl shadow-blue-950/50 active:scale-95 transition-all w-full max-w-xs mx-auto block"
-            >
-              Kattints a megtekintéshez
-            </button>
+          <div class="turn turn-slip">
+            <h1>Add át a telefont neki:</h1>
+            <div class="slip slip-folded">
+              <div class="slip-name">${esc(state.players[state.currentPlayerIndex])}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-main" onclick="window.goToReveal()">Cédula kinyitása</button>
           </div>
         `;
       }
 
       else if (state.view === 'REVEAL') {
-        const isImpostor = state.currentImpostors.includes(state.players[state.currentPlayerIndex]);
-        
-        if (isImpostor) {
-          app.innerHTML = `
-            <div class="fixed inset-0 bg-gradient-to-b from-rose-950 via-rose-900 to-black flex flex-col items-center justify-between p-6 text-center">
-              <div class="my-auto max-w-xs">
-                <span class="text-xs font-black tracking-widest text-rose-400 bg-rose-950/80 border border-rose-800 px-4 py-1.5 rounded-full uppercase mb-4 inline-block">Szigorúan Titkos</span>
-                <h1 class="text-6xl font-black text-white mb-6 tracking-normal drop-shadow-lg">IMPOSZTOR</h1>
-                <p class="text-base text-rose-200/90 leading-relaxed font-medium">Nincs titkos tételed. Figyelj a többiek homályos utalásaira, és próbálj meg észrevétlenül beolvadni!</p>
-              </div>
-              <button 
-                onclick="window.handleRevealDone()"
-                class="w-full max-w-xs bg-white text-rose-950 text-lg font-black py-4 rounded-2xl shadow-2xl hover:bg-rose-50 active:scale-95 transition-all mb-4"
-              >
-                Képernyő lezárása
-              </button>
+        const player = state.players[state.currentPlayerIndex];
+        const isImpostor = state.currentImpostors.includes(player);
+        const topic = state.currentTopic;
+
+        // A két cédula szándékosan egyforma, hogy messziről ne látszódjon, ki az imposztor.
+        const inside = isImpostor
+          ? `<h2>Te vagy az imposztor</h2>
+             <p>Nincs tételed. Figyeld a többiek utalásait, és próbálj észrevétlenül beolvadni.</p>`
+          : `<h2 class="${topic.length > 24 ? 'long' : ''}">${topic}</h2>
+             <p>Mondj rá egy utalást, amiből a többiek tudják, hogy ismered, de az imposztor nem jön rá.</p>`;
+
+        app.innerHTML = `
+          <div class="turn turn-slip">
+            <h1>Csak te nézd meg:</h1>
+            <div class="slip">
+              <div class="slip-name">${esc(player)}</div>
+              <div class="slip-inside">${inside}</div>
             </div>
-          `;
-        } else {
-          app.innerHTML = `
-            <div class="fixed inset-0 bg-gradient-to-b from-emerald-950 via-emerald-900 to-black flex flex-col items-center justify-between p-6 text-center">
-              <div class="my-auto w-full max-w-sm px-4">
-                <span class="text-xs font-black tracking-widest text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-4 py-1.5 rounded-full uppercase mb-5 inline-block">Békés Polgár</span>
-                <p class="text-xs uppercase tracking-widest text-emerald-300/70 font-bold mb-3">A titkos történelem tétel:</p>
-                
-                <div class="bg-emerald-950/90 border-2 border-emerald-500/40 rounded-2xl p-6 shadow-2xl shadow-black/50 mb-5 backdrop-blur-sm">
-                  <h2 class="text-3xl font-black text-white tracking-tight leading-snug">${state.currentTopic}</h2>
-                </div>
-                
-                <p class="text-xs text-emerald-200/80 italic leading-relaxed max-w-xs mx-auto">Mondj egy okos kulcsszót vagy utalást, amiből a társaid tudják, hogy képben vagy, de az Imposztor ne jöjjön rá!</p>
-              </div>
-              <button 
-                onclick="window.handleRevealDone()"
-                class="w-full max-w-xs bg-white text-emerald-950 text-lg font-black py-4 rounded-2xl shadow-2xl hover:bg-emerald-50 active:scale-95 transition-all mb-4"
-              >
-                Képernyő lezárása
-              </button>
-            </div>
-          `;
-        }
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-main" onclick="window.handleRevealDone()">Cédula becsukása</button>
+          </div>
+        `;
       }
 
       else if (state.view === 'DISCUSSION') {
         app.innerHTML = `
-          <div class="text-center py-8 bg-slate-900/60 border border-slate-800 p-6 rounded-3xl backdrop-blur-md shadow-2xl">
-            <div class="w-16 h-16 bg-gradient-to-tr from-amber-400 to-yellow-500 text-slate-950 text-3xl flex items-center justify-center font-bold rounded-2xl mx-auto mb-6 shadow-xl shadow-yellow-500/10 animate-pulse">📢</div>
-            <h1 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-400 mb-4 tracking-tight">Kezdődik a vita!</h1>
-            <p class="text-slate-300 text-sm leading-relaxed mb-8 px-2">
-              Mindenki megnézte a lapját, tegyétek a telefont az asztal közepére. <br><br>
-              Menjetek körbe: mindenki mondjon <b>egyetlen rövid nyomot</b>, majd indulhat a gyanúsítgatás és az élő szavazás!
-            </p>
-            
-            <button 
-              onclick="window.finishRound()"
-              class="w-full max-w-xs bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white text-lg font-black py-4 rounded-2xl shadow-lg active:scale-95 transition-all block mx-auto"
-            >
-              Kör Vége (Megoldás)
-            </button>
+          <div class="turn">
+            <h1>Kezdődik a vita</h1>
+            <ol class="steps">
+              <li>Tegyétek a telefont az asztal közepére.</li>
+              <li>Menjetek körbe, mindenki mondjon egyetlen rövid nyomot.</li>
+              <li>Vitassátok meg, ki a gyanús, aztán szavazzatok.</li>
+            </ol>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-main" onclick="window.finishRound()">Kör vége, jöhet a megoldás</button>
           </div>
         `;
       }
 
       else if (state.view === 'HISTORY') {
-        let historyCardsHTML = state.history.map((round, idx) => `
-          <div class="bg-slate-800/40 backdrop-blur-sm p-4 rounded-2xl border border-slate-700/40 shadow-sm text-left">
-            <div class="flex justify-between items-center mb-1">
-              <span class="text-[10px] font-black text-slate-500 tracking-wider uppercase">${state.history.length - idx}. FORDULÓ</span>
-            </div>
-            <div class="font-black text-lg text-white tracking-tight leading-tight mb-2.5">${round.topic}</div>
-            <div class="text-xs text-rose-400 font-semibold flex items-center gap-1.5">
-              <span class="text-slate-500 font-medium">Imposztor:</span> 
-              <span class="bg-rose-950/40 px-2 py-0.5 rounded-lg border border-rose-900/50 text-rose-300 font-bold">${round.impostors.join(', ')}</span>
-            </div>
-          </div>
-        `).join('');
+        const roundsHTML = state.history.map((round, idx) => `
+          <li class="${idx === 0 ? 'latest' : ''}">
+            <p>${state.history.length - idx}. kör</p>
+            <h2>${round.topic}</h2>
+            <p>${round.impostors.length > 1 ? 'Imposztorok' : 'Imposztor'}: <span class="names-out">${round.impostors.map(esc).join(', ')}</span></p>
+          </li>`).join('');
 
         app.innerHTML = `
-          <div class="w-full py-2">
-            <div class="text-center mb-6">
-              <h1 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-500 tracking-tight uppercase">Múltbéli Körök</h1>
-              <p class="text-slate-500 text-xs mt-0.5">A meccsek részletei (helyi session)</p>
-            </div>
-            
-            <div class="space-y-3 max-h-[50vh] overflow-y-auto p-0.5 mb-8">
-              ${historyCardsHTML}
-            </div>
-
-            <div class="flex gap-3">
-              <button 
-                onclick="window.startRound()"
-                class="flex-1 bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black py-4 rounded-2xl shadow-lg shadow-yellow-500/5 transition-all active:scale-95 hover:brightness-110"
-              >
-                Új kör indítása
-              </button>
-              <button 
-                onclick="window.setView('LOBBY')"
-                class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-4 rounded-2xl shadow-md transition-all active:scale-95 border border-slate-700/50"
-              >
-                Főmenü
-              </button>
-            </div>
+          <h1>Lejátszott körök</h1>
+          <ol class="rounds">${roundsHTML}</ol>
+          <div class="actions actions-pair">
+            <button type="button" class="btn btn-main" onclick="window.startRound()">Új kör indítása</button>
+            <button type="button" class="btn btn-quiet" onclick="window.setView('LOBBY')">Főmenü</button>
           </div>
         `;
       }
