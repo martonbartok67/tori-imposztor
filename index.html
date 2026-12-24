@@ -193,18 +193,25 @@
     .steps li::before { content: counter(s) "."; font-weight: 800; color: var(--pencil); }
 
     /* Lejátszott körök */
-    .rounds { list-style: none; padding: 0; margin: 1.25rem 0 1.5rem; }
+    .rounds { list-style: none; padding: 0; margin: 1.25rem 0 1.75rem; }
+    #app > section > h2 { font-size: 1.375rem; }
+    section > .rounds { margin-top: .75rem; }
     .rounds li { padding: 1rem 0; border-top: 1px solid #4b8570; }
-    .rounds h2 { font-size: 1.25rem; overflow-wrap: break-word; }
+    .rounds h2 { font-size: 1.125rem; overflow-wrap: break-word; }
     .rounds p { color: var(--chalk); }
     .rounds .names-out { color: #fff; font-weight: 800; }
-    .rounds li.latest { padding: 1.5rem; margin-bottom: 1.25rem; border: 0; background: var(--paper); color: var(--print); box-shadow: 3px 4px 0 var(--cloth-deep); }
-    .rounds li.latest + li { border-top: 0; }
+    .rounds li.latest { padding: 1.5rem; border: 0; background: var(--paper); color: var(--print); box-shadow: 3px 4px 0 var(--cloth-deep); }
     .latest h2 { font-size: 2rem; hyphens: auto; margin: .125rem 0 1.25rem; }
     .latest p { color: #4c5a53; }
     .latest .names-out { display: block; color: var(--red-pen); font-size: 1.625rem; line-height: 1.2; }
 
     .score { margin-top: .375rem; color: var(--chalk); font-size: 1.25rem; }
+    .points { list-style: none; padding: 0; margin: .75rem 0 2rem; font-size: 1.25rem; }
+    .points li { display: flex; justify-content: space-between; gap: 1rem; padding: .375rem 0; border-top: 1px solid #4b8570; }
+    .points span { min-width: 0; overflow-wrap: anywhere; }
+    .points b { font-weight: 800; font-variant-numeric: lining-nums tabular-nums; }
+    .clear { align-self: flex-start; min-height: 2.75rem; margin-bottom: .5rem; padding: 0; border: 0; background: none; color: var(--chalk); text-decoration: underline; text-underline-offset: 3px; }
+
     .winner { margin-top: 1.25rem; padding-top: 1.125rem; border-top: 1px solid #c9d5ce; }
     .winner h3 { font-size: 1.125rem; font-weight: 800; margin-bottom: .625rem; }
     .winner .seg { background: #dde7e1; }
@@ -630,6 +637,41 @@
       history: []
     };
 
+    // MENTÉS: a játékosok és a lejátszott körök frissítés után is megmaradnak.
+    // A folyamatban lévő kört szándékosan nem mentjük, mert elárulná a tételt.
+    const STORAGE_KEY = 'tori-imposztor';
+
+    function save() {
+      try {
+        const { players, impostorCount, history } = state;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ players, impostorCount, history }));
+      } catch (e) { /* Privát módban mentés nélkül is működik a játék. */ }
+    }
+
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const isNames = list => Array.isArray(list) && list.every(n => typeof n === 'string');
+        if (!saved || !isNames(saved.players) || !Array.isArray(saved.history)) return;
+        state.players = saved.players.slice(0, 10);
+        state.impostorCount = saved.impostorCount === 2 && state.players.length >= 5 ? 2 : 1;
+        state.history = saved.history.filter(round =>
+          round && typeof round.topic === 'string' && isNames(round.impostors) && isNames(round.players));
+      } catch (e) { /* Hibás mentésnél üres játékkal indulunk. */ }
+    }
+
+    // Minden megnyert kör 1 pont a győztes oldal összes játékosának.
+    function getPoints() {
+      const points = new Map();
+      [...state.history].reverse().forEach(round => {
+        round.players.forEach(name => {
+          const side = round.impostors.includes(name) ? 'impostor' : 'others';
+          points.set(name, (points.get(name) || 0) + (round.winner === side ? 1 : 0));
+        });
+      });
+      return [...points].sort((a, b) => b[1] - a[1]);
+    }
+
     // AKCIÓK
     window.addPlayer = function(e) {
       if (e) e.preventDefault();
@@ -687,6 +729,7 @@
       state.history.unshift({
         topic: state.currentTopic,
         impostors: [...state.currentImpostors],
+        players: [...state.players],
         winner: null
       });
       triggerViewTransition('HISTORY');
@@ -698,6 +741,12 @@
       if (!round) return;
       round.winner = round.winner === side ? null : side;
       render();
+    };
+
+    window.clearResults = function() {
+      if (!confirm('Törlöd az összes kört és pontot? A játékosok megmaradnak.')) return;
+      state.history = [];
+      triggerViewTransition('LOBBY');
     };
 
     window.setView = function(newView) {
@@ -717,6 +766,7 @@
     // RENDERING LOGIKA
     function render() {
       const app = document.getElementById('app');
+      save();
 
       if (state.view === 'LOBBY') {
         const few = state.players.length < 3;
@@ -838,18 +888,30 @@
             </div>`;
         };
 
-        const roundsHTML = state.history.map((round, idx) => `
+        const [latestHTML, ...earlierHTML] = state.history.map((round, idx) => `
           <li class="${idx === 0 ? 'latest' : ''}">
             <p>${state.history.length - idx}. kör</p>
-            <h2>${round.topic}</h2>
+            <h2>${esc(round.topic)}</h2>
             <p>${round.impostors.length > 1 ? 'Imposztorok' : 'Imposztor'}: <span class="names-out">${round.impostors.map(esc).join(', ')}</span></p>
             ${winnerHTML(round, idx)}
-          </li>`).join('');
+          </li>`);
 
         app.innerHTML = `
           <h1>Lejátszott körök</h1>
           <p class="score">Állás: imposztor ${wins('impostor')}, többiek ${wins('others')}</p>
-          <ol class="rounds">${roundsHTML}</ol>
+          <ul class="rounds">${latestHTML}</ul>
+          <section>
+            <h2>Pontok</h2>
+            <ol class="points">${getPoints().map(([name, n]) => `
+              <li><span>${esc(name)}</span><b>${n}</b></li>`).join('')}
+            </ol>
+          </section>
+          ${earlierHTML.length > 0 ? `
+          <section>
+            <h2>Korábbi körök</h2>
+            <ul class="rounds">${earlierHTML.join('')}</ul>
+          </section>` : ''}
+          <button type="button" class="clear" onclick="window.clearResults()">Eredmények törlése</button>
           <div class="actions actions-pair">
             <button type="button" class="btn btn-main" onclick="window.startRound()">Új kör indítása</button>
             <button type="button" class="btn btn-quiet" onclick="window.setView('LOBBY')">Főmenü</button>
@@ -859,6 +921,7 @@
     }
 
     // Első renderelés indítása
+    load();
     render();
   </script>
 </body>
